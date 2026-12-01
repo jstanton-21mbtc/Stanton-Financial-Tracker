@@ -7813,6 +7813,15 @@ function psBulkEdit(i, field, val) {
   _psBulkResults[i][field] = field === 'month' ? val : r2(val);
 }
 
+// Merges a YTD value into paystubYtd[key].
+// If new value >= current stored value → same employer, later stub → replace (more up-to-date).
+// If new value < current stored value → new/second employer whose YTD counter restarted → add.
+function _mergeYtdVal(key, newVal) {
+  if (newVal <= 0) return;
+  const cur = appData.paystubYtd[key] || 0;
+  appData.paystubYtd[key] = r2(newVal >= cur ? newVal : cur + newVal);
+}
+
 function psBulkApply() {
   if (!_psBulkResults.length) return;
 
@@ -7842,11 +7851,11 @@ function psBulkApply() {
   const sorted  = [..._psBulkResults].sort((a, b) => moOrder.indexOf(b.month) - moOrder.indexOf(a.month));
   const latest  = sorted[0];
   if (!appData.paystubYtd) appData.paystubYtd = {};
-  if (latest.k401Ytd    > 0) appData.paystubYtd.k401      = r2(latest.k401Ytd);
-  if (latest.taxFedYtd  > 0) appData.paystubYtd.taxesFed  = r2(latest.taxFedYtd);
-  if (latest.taxStateYtd> 0) appData.paystubYtd.taxesState= r2(latest.taxStateYtd);
-  if (latest.taxFicaYtd > 0) appData.paystubYtd.taxesFica = r2(latest.taxFicaYtd);
-  if (latest.taxMedYtd  > 0) appData.paystubYtd.taxesMed  = r2(latest.taxMedYtd);
+  _mergeYtdVal('k401',       latest.k401Ytd);
+  _mergeYtdVal('taxesFed',   latest.taxFedYtd);
+  _mergeYtdVal('taxesState', latest.taxStateYtd);
+  _mergeYtdVal('taxesFica',  latest.taxFicaYtd);
+  _mergeYtdVal('taxesMed',   latest.taxMedYtd);
 
   saveData();
   refreshAll();
@@ -8000,11 +8009,11 @@ function psApply() {
   if (bonus > 0)      appData.income[month].bonus      = (appData.income[month].bonus || 0) + bonus;
 
   if (!appData.paystubYtd) appData.paystubYtd = {k401:0,taxesFed:0,taxesState:0,taxesFica:0,taxesMed:0};
-  if (k401Ytd  > 0) appData.paystubYtd.k401       = k401Ytd;
-  if (taxFed   > 0) appData.paystubYtd.taxesFed    = taxFed;
-  if (taxState > 0) appData.paystubYtd.taxesState  = taxState;
-  if (taxFica  > 0) appData.paystubYtd.taxesFica   = taxFica;
-  if (taxMed   > 0) appData.paystubYtd.taxesMed    = taxMed;
+  _mergeYtdVal('k401',       k401Ytd);
+  _mergeYtdVal('taxesFed',   taxFed);
+  _mergeYtdVal('taxesState', taxState);
+  _mergeYtdVal('taxesFica',  taxFica);
+  _mergeYtdVal('taxesMed',   taxMed);
 
   if (!appData.deductions) { appData.deductions={}; MK.forEach(m=>{ appData.deductions[m]={...ZERO_DED}; }); }
   if (!appData.deductions[month]) appData.deductions[month] = {...ZERO_DED};
